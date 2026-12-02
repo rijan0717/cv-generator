@@ -110,6 +110,9 @@ export default function TailorCVPage() {
       setResult(preview);
       setDraft(preview.draft);
       setTitle(preview.suggestedTitle);
+      // A pasted advert is read for its own title when the box was left
+      // empty, so the box shows which role the draft was aimed at.
+      if (source === 'paste') setPastedTitle(preview.jobTitle ?? '');
       toast.success('Your CV has been rewritten for this advert. Review it before saving.');
     } catch (err) {
       toast.error(err.message);
@@ -253,11 +256,11 @@ export default function TailorCVPage() {
           ) : (
             <section className="space-y-4 rounded-xl bg-white dark:bg-navy-900 p-5 shadow-sm ring-1 ring-slate-200 dark:ring-navy-700">
               <TextField
-                label="Job title"
+                label="Job title (optional)"
                 value={pastedTitle}
                 onChange={(event) => setPastedTitle(event.target.value)}
                 placeholder="e.g. Backend Developer"
-                hint="Used as your headline on the tailored CV."
+                hint="Used as your headline on the tailored CV. Leave it blank and the advert is read for its own title."
                 maxLength={140}
               />
 

@@ -205,8 +205,33 @@ export function tailorCV(cv, jobText, options = {}) {
   //
   // A CV with no headline and no job titles on it has nothing to
   // contradict, so the advert's title is used there.
+  //
+  // "Supports" is not the same as "shares a word with", though, and
+  // reading it that way is what produced the bug this gate was reported
+  // for: a platform engineer's CV tailored for a Junior Project Manager
+  // advert came back still headlined "Platform Engineer". That CV
+  // describes coordinating a team, reporting to stakeholders and
+  // escalating client issues — `fieldFit` scored it a neighbouring role
+  // — but "Project Manager" and "Platform Engineer" share no word, so
+  // the headline was refused. The gate was stricter than the two levers
+  // it sits next to, which at that same distance will assume a skill the
+  // CV cannot evidence and write the advert's own words into the
+  // summary: changing a line that already says what the person does is
+  // a far smaller claim than either.
+  //
+  // So the question asked here is `fieldFit`'s: does the CV speak this
+  // advert's language at all? From a different field it does not, the
+  // headline stays, and the shortfall is reported. From the same or a
+  // neighbouring one the headline takes the advertised title, and the
+  // summary opens by naming the role the person has actually held — so
+  // the two lines read as somebody moving between related roles rather
+  // than contradicting each other.
   const ownTitle = source.personal?.headline?.trim() || source.experience?.[0]?.position?.trim();
-  const headlineSupported = fit.sharesTitle || !ownTitle;
+  const headlineSupported = !ownTitle || fit.sharesTitle || fit.level !== 'different';
+
+  // Whether the headline is a step across from what the CV's own titles
+  // say. When it is, the summary says so in its opening sentence.
+  const isPivot = Boolean(headline.title && headlineSupported && ownTitle && !fit.sharesTitle);
 
   if (headline.title && !headlineSupported) {
     notes.push(
@@ -227,6 +252,12 @@ export function tailorCV(cv, jobText, options = {}) {
       reason:
         'The headline is the first line a screening system reads. Matching it to the ' +
         'advertised job title is the single cheapest thing you can change.' +
+        (isPivot
+          ? ` None of your job titles says "${headline.title}", so this is a step across ` +
+            `from ${ownTitle}. Your summary opens by naming the role you have actually ` +
+            'held, so the two lines agree — but read them together before you save, and ' +
+            'put your own title back if the move is a longer one than it looks.'
+          : '') +
         (headline.removed.length > 0
           ? ` "${headline.removed.join(' ')}" was left out, because no role on your CV ` +
             'shows that level yet — a claim you would have to defend at interview.'
@@ -409,6 +440,13 @@ export function tailorCV(cv, jobText, options = {}) {
     targetTitle: fit.sharesTitle
       ? headline.title
       : source.personal?.headline || source.experience?.[0]?.position || headline.title,
+
+    // Set only when the headline moved to a title the CV's own titles do
+    // not share. The opening sentence then names both — the role held
+    // and the role being moved into — which is the one phrasing that is
+    // true of a pivot and does not leave the headline contradicted.
+    bridgeTitle: isPivot ? headline.title : '',
+
     appliedRole: jobTitle,
     namedSkills,
   };

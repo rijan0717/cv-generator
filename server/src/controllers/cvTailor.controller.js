@@ -21,6 +21,7 @@ import { CV } from '../models/CV.js';
 import { Job } from '../models/Job.js';
 import { JobMatch } from '../models/JobMatch.js';
 import { tailorCV } from '../algorithms/cvTailor.js';
+import { inferJobTitle, normaliseAdvertText } from '../algorithms/tailor/advert.js';
 import { analyseMatch } from '../algorithms/jobMatcher.js';
 import { scoreCV } from '../algorithms/cvStrengthScorer.js';
 import { logActivity } from '../services/activityLogger.js';
@@ -104,7 +105,27 @@ async function resolveJob(body) {
     };
   }
 
-  return { jobText: jobDescription, jobTitle: jobTitle || '', job: null };
+  // A pasted advert arrives as whatever was on the clipboard, so it is
+  // cleaned before anything weighs it: markup copied out of a careers
+  // page otherwise reaches the TF-IDF stage as terms of the advert.
+  const description = normaliseAdvertText(jobDescription ?? '');
+
+  // The title box is optional and most people leave it empty, so the
+  // advert is read for its own title. Without this, a pasted advert lost
+  // the one line that decides the headline, the closing sentence of the
+  // summary and the name of the saved CV — while the same advert chosen
+  // from the board kept all three.
+  const title = jobTitle?.trim() || inferJobTitle(description);
+
+  return {
+    // The title joins the text that gets weighted, exactly as a board
+    // job's does. A title the body never repeats was simply absent from
+    // the profile before, which is the one term an advert is most
+    // reliably about.
+    jobText: title ? `${title}\n${description}` : description,
+    jobTitle: title,
+    job: null,
+  };
 }
 
 /**
