@@ -186,3 +186,80 @@ describe('inferJobTitle — an advert pasted as one paragraph', () => {
     ).toBe('');
   });
 });
+
+/**
+ * The commonest shape of all, and the one the title search missed.
+ *
+ * Measured over the 32 seed adverts in `seedJobDescriptions.json`: when
+ * the advert is pasted as its body alone, with no heading above it, the
+ * search recovered a title in 1 of 32. Almost every advert opens by
+ * naming the role — "Payroll administrator to run the monthly payroll"
+ * — but that line is a sentence, too long to be read as a heading, and
+ * it carries none of the "we are hiring" wording the introducing-
+ * sentence pass looks for. With this pass it is 32 of 32.
+ */
+describe('inferJobTitle — an advert that opens by naming the role', () => {
+  it('reads the role out of the opening words', () => {
+    expect(inferJobTitle('Payroll administrator to run the monthly payroll. You will…')).toBe(
+      'Payroll Administrator',
+    );
+    expect(inferJobTitle('Frontend developer needed to build responsive interfaces.')).toBe(
+      'Frontend Developer',
+    );
+    expect(inferJobTitle('Full stack developer comfortable across the whole stack.')).toBe(
+      'Full Stack Developer',
+    );
+  });
+
+  it('takes the shortest phrase that names a role', () => {
+    // Not "Project manager to deliver software projects", which also
+    // ends in a word the list knows.
+    expect(inferJobTitle('Project manager to deliver software projects on time.')).toBe(
+      'Project Manager',
+    );
+  });
+
+  it('reads a one-word role', () => {
+    expect(inferJobTitle('Teacher to plan and deliver lessons and assess progress.')).toBe(
+      'Teacher',
+    );
+  });
+
+  it('keeps the capitals the advert already uses', () => {
+    expect(inferJobTitle('QA engineer to own testing across our web platform.')).toBe(
+      'QA Engineer',
+    );
+    expect(inferJobTitle('WordPress developer to build client websites.')).toBe(
+      'WordPress Developer',
+    );
+  });
+
+  it('title-cases a role lifted out of a sentence', () => {
+    // The headline is a heading wherever the advert happened to put the
+    // words, so prose capitals are not carried onto the CV.
+    expect(inferJobTitle('We are hiring a junior software developer to build web apps.')).toBe(
+      'Junior Software Developer',
+    );
+  });
+
+  it('does not read a duty as a vacancy', () => {
+    // "Lead" names a role, but "Lead client meetings" is something the
+    // post-holder does. The word after the role is what separates them.
+    expect(inferJobTitle('Lead client meetings and product demonstrations.')).toBe('');
+    expect(inferJobTitle('Develop and document client requirements.')).toBe('');
+  });
+
+  it('does not read a sentence about the company as the role', () => {
+    expect(inferJobTitle('Our engineer culture is what makes this place work.')).toBe('');
+  });
+
+  it('only looks at the opening, not at every line', () => {
+    // Run over the whole advert, this rule would read the first duty in
+    // a responsibilities list as the job title.
+    const advert =
+      'About Acme\nWe are growing fast in Kathmandu this year.\nWe build software for banks.\n' +
+      'Analyst to review the numbers\nOther duties as required.';
+
+    expect(inferJobTitle(advert)).toBe('');
+  });
+});

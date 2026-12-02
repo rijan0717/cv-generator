@@ -199,6 +199,138 @@ function firstSentence(line) {
 }
 
 /**
+ * A word with its punctuation and capitals taken off, for comparing.
+ * @param {string} word - One word.
+ * @returns {string} Its letters, lowercased.
+ */
+function bare(word) {
+  return String(word ?? '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+}
+
+/**
+ * Words that follow the role when an advert opens by naming it.
+ *
+ * "Payroll administrator **to** run the monthly payroll", "Frontend
+ * developer **needed** to build…", "Full stack developer **comfortable**
+ * across the whole stack". The advert names the job and then says what
+ * it is for, and this is the join between the two.
+ *
+ * Requiring one is what separates a role phrase from a sentence that
+ * merely starts with a role word: "Lead client meetings and product
+ * demonstrations" is a duty, not a vacancy for a "Lead", and "client"
+ * is not in this set.
+ */
+const ROLE_CONNECTORS = new Set([
+  'to',
+  'needed',
+  'wanted',
+  'required',
+  'sought',
+  'with',
+  'who',
+  'for',
+  'comfortable',
+  'experienced',
+  'responsible',
+  'role',
+  'position',
+  'vacancy',
+  'opportunity',
+  'opening',
+  'job',
+]);
+
+/**
+ * First words that mean a line is a sentence about the job rather than
+ * the job's name.
+ *
+ * "We are hiring a junior software developer…" names the role too, but
+ * the introducing-sentence pass reads that shape properly; letting this
+ * one have it first would give back "We are hiring a junior software
+ * developer".
+ */
+const SENTENCE_STARTERS = new Set([
+  'we',
+  'you',
+  'your',
+  'our',
+  'the',
+  'this',
+  'that',
+  'these',
+  'a',
+  'an',
+  'as',
+  'is',
+  'are',
+  'be',
+  'it',
+  'they',
+  'join',
+  'about',
+  'looking',
+  'seeking',
+  'hiring',
+  'recruiting',
+  'if',
+  'do',
+  'are',
+]);
+
+/**
+ * Capitalises a role phrase lifted out of prose.
+ *
+ * Only the first letter of each word is touched, so "QA engineer"
+ * becomes "QA Engineer" and "WordPress developer" becomes "WordPress
+ * Developer" rather than "Qa Engineer" and "Wordpress Developer".
+ *
+ * @param {string} phrase - The phrase as the advert wrote it.
+ * @returns {string} The phrase as a title.
+ */
+function asTitleCase(phrase) {
+  return phrase.replace(/(^|\s)(\p{Ll})/gu, (match, space, letter) => space + letter.toUpperCase());
+}
+
+/**
+ * The role an advert names in its opening words.
+ *
+ * The commonest shape of all, and the one a user is most likely to
+ * paste: no heading, just the advert, which begins by naming the job.
+ * "Payroll administrator to run the monthly payroll." "Frontend
+ * developer needed to build responsive user interfaces." "Teacher to
+ * plan and deliver lessons."
+ *
+ * The line is read from the left, and the shortest prefix ending in a
+ * role noun wins — "Project manager to deliver software projects on
+ * time" gives "Project manager", not the six words before "projects".
+ * It is only accepted when the phrase is followed by one of the words
+ * an advert uses to join the role to the work, which is what stops a
+ * responsibility ("Lead client meetings") being read as a vacancy.
+ *
+ * @param {string} line - A line of the advert.
+ * @returns {string} The role phrase, or an empty string.
+ */
+function leadingRole(line) {
+  const words = firstSentence(line).split(/\s+/).filter(Boolean);
+  if (words.length === 0 || SENTENCE_STARTERS.has(bare(words[0]))) return '';
+
+  for (let length = 1; length <= Math.min(MAX_TITLE_WORDS, words.length); length += 1) {
+    if (!ROLE_NOUN_SET.has(bare(words[length - 1]))) continue;
+
+    // The phrase is the whole of a short line, or the advert carries on
+    // in a way that says the phrase was the job's name.
+    const follows = bare(words[length] ?? '');
+    if (length === words.length || ROLE_CONNECTORS.has(follows)) {
+      return asTitleCase(words.slice(0, length).join(' '));
+    }
+  }
+
+  return '';
+}
+
+/**
  * Whether a phrase reads as a job title.
  *
  * Short, and ending in a word that names a role. The length test is what
@@ -278,12 +410,34 @@ export function inferJobTitle(text) {
   // "Junior Project Manager" and stops before the company.
   const match = INTRODUCTION.exec(lines.join('\n'));
   if (match) {
-    const candidate = titlePart(match[1]);
+    // Title-cased, because this one is lifted out of a sentence: an
+    // advert reading "we are hiring a junior software developer" would
+    // otherwise put "junior software developer" across the top of the
+    // CV in the same place a heading would have given capitals.
+    const candidate = asTitleCase(titlePart(match[1]));
     if (looksLikeTitle(candidate)) return candidate;
+  }
+
+  // Pass 4: the advert opens by naming the role.
+  //
+  // Only the first few lines, because this is about how an advert
+  // begins. Run over the whole of it, the same rule would read the
+  // first bullet point of a responsibilities list as the job title.
+  for (const line of lines.slice(0, OPENING_LINES)) {
+    const candidate = leadingRole(line);
+    if (candidate) return candidate;
   }
 
   return '';
 }
+
+/**
+ * How many lines count as the opening of an advert.
+ *
+ * Enough to clear a company name and a strapline above the first real
+ * sentence, and not enough to reach a list of duties.
+ */
+const OPENING_LINES = 3;
 
 /**
  * The sentence an advert uses to name the role it is for.

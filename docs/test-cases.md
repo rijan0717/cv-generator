@@ -22,7 +22,7 @@ written up from the suites that already exist in `server/tests/unit/`.
 ### 1.1 Job-Tailored CV Rewrite
 
 `server/tests/unit/phraseRewriter.test.js` (20 cases),
-`server/tests/unit/tailorAdvert.test.js` (22 cases) and
+`server/tests/unit/tailorAdvert.test.js` (32 cases) and
 `server/tests/unit/cvTailor.test.js` (37 cases, with its page-fill block
 listed separately in 1.2). The table lists the ones that
 pin down a decision; the rest are ordinary coverage of the same functions.
@@ -84,6 +84,12 @@ pin down a decision; the rest are ordinary coverage of the same functions.
 | U-AD-08                     | advert                                                      | A long sentence is not a title            | A sentence ending in "junior developer"                                                   | ""                                                                           | As expected   | Pass   |
 | U-AD-09                     | advert                                                      | The work section is found                 | `workSection` on an advert with a "Responsibilities" heading                              | The requirements, without the company blurb                                  | As expected   | Pass   |
 | U-AD-10                     | advert                                                      | No heading means no split                 | An advert that announces none                                                             | "" — the caller weighs the whole advert                                      | As expected   | Pass   |
+| U-AD-11                     | advert                                                      | Role read from the opening words          | `inferJobTitle("Payroll administrator to run the monthly payroll…")`                      | "Payroll Administrator"                                                      | As expected   | Pass   |
+| U-AD-12                     | advert                                                      | The shortest role phrase wins             | "Project manager to deliver software projects on time."                                   | "Project Manager", not the six words before "projects"                       | As expected   | Pass   |
+| U-AD-13                     | advert                                                      | The advert’s own capitals are kept        | "QA engineer to own testing…", "WordPress developer to…"                                  | "QA Engineer", "WordPress Developer"                                         | As expected   | Pass   |
+| U-AD-14                     | advert                                                      | A role lifted from prose is title-cased   | "We are hiring a junior software developer…"                                              | "Junior Software Developer"                                                  | As expected   | Pass   |
+| U-AD-15                     | advert                                                      | A duty is not read as a vacancy           | "Lead client meetings and product demonstrations."                                        | "" — "client" is not a connector                                             | As expected   | Pass   |
+| U-AD-16                     | advert                                                      | Only the opening is searched              | A duty line below three lines of company blurb                                            | ""                                                                           | As expected   | Pass   |
 
 ---
 

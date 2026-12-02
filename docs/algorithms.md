@@ -321,15 +321,37 @@ structured one before anything weighs it.
 harmless: tokenising a page copied out of a browser turns `<p>` and `<li>` into
 the terms "p" and "li", which the weighting then treats as words of the advert.
 
-`inferJobTitle` finds the role when the title box was left empty, in four
-passes of decreasing confidence: a labelled line ("Job Title: …"), a short
-line near the top ending in a word that names a role, the sentence that
-introduces the role ("As a Junior Project Manager at JD Software, you will…"),
-and finally nothing. Returning nothing is a correct answer — the headline is
-then left alone and the summary drops its closing sentence, both of which the
-rest of the module already handles. A wrong guess would put a job the advert
-never mentioned on the first line of somebody's CV, so a candidate is only
-accepted when it is short and ends in a role noun.
+`inferJobTitle` finds the role when the title box was left empty, in five
+passes of decreasing confidence:
+
+1. A labelled line — "Job Title: Junior Project Manager".
+2. A short line near the top ending in a word that names a role — the heading
+   of a pasted job page, with any location or working arrangement trimmed off.
+3. The sentence that introduces the role — "As a Junior Project Manager at JD
+   Software, you will…", "We are hiring a Staff Nurse".
+4. The opening words of the advert itself — "Payroll administrator **to** run
+   the monthly payroll", "Frontend developer **needed** to build responsive
+   interfaces". The shortest prefix ending in a role noun wins, and it is only
+   accepted when the next word is one that joins the role to the work. That
+   test is what keeps a duty from being read as a vacancy: "Lead client
+   meetings" also begins with a word the role list knows, but "client" is not
+   a connector. Only the first three lines are searched, or the same rule
+   would read the first bullet of a responsibilities list as the job title.
+5. Nothing.
+
+Returning nothing is a correct answer — the headline is then left alone and
+the summary drops its closing sentence, both of which the rest of the module
+already handles. A wrong guess would put a job the advert never mentioned on
+the first line of somebody's CV, so a candidate is only accepted when it is
+short and ends in a role noun.
+
+**Measured over the 32 seed adverts**, pasted in nine shapes: with any heading
+at all — a title line, capitals, a title with a location after it, a labelled
+field, HTML, bullets, or three paragraphs of company blurb first — 32 of 32.
+Pasted as the body alone, which is the commonest shape and the one pass 4 was
+added for, 1 of 32 before and 32 of 32 after. Pasted as a bare list of duties
+that never names the role, 0 of 32 — correctly, because the title is not in
+the text.
 
 The title then joins the text that gets weighted, exactly as a board job's
 does. Before this it did not, and an advert whose body never repeated its own
