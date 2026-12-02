@@ -8,6 +8,7 @@
 import { processText, cvToText } from '../textProcessor.js';
 import { buildSurfaceForms } from '../jobMatcher.js';
 import { escapeForRegExp } from './vocabulary.js';
+import { workSection } from './advert.js';
 
 /**
  * Words adverts use about the job advert itself rather than the work
@@ -88,6 +89,17 @@ export function advertVocabulary(draft, jobText, profile) {
   const cvTerms = new Set(processText(cvToText(draft)));
   const surfaceForms = buildSurfaceForms(jobText);
 
+  // The terms the advert uses below its "Responsibilities" or
+  // "Requirements" heading, where there is one. Weight alone cannot tell
+  // the work from the employer: a company paragraph is full of rare
+  // words — a town, a sector, a product name — and rare is what TF-IDF
+  // rewards. A Junior Project Manager advert accordingly offered
+  // "Public, Sector, Software, Licensing, Technology" as the words to
+  // put in a summary, every one of them from the paragraph about the
+  // company. Terms that describe the work come first now; the rest
+  // still follow, so an advert with no such heading is unaffected.
+  const workTerms = new Set(processText(workSection(jobText)));
+
   const words = [];
   const seen = new Set();
 
@@ -102,6 +114,12 @@ export function advertVocabulary(draft, jobText, profile) {
     seen.add(word);
     words.push(word);
   }
+
+  // A stable partition, so within each group the advert's own weighting
+  // still decides the order.
+  const describesWork = (word) => (processText(word).some((stem) => workTerms.has(stem)) ? 0 : 1);
+
+  words.sort((a, b) => describesWork(a) - describesWork(b));
 
   // A phrase and its parts both carry weight, so "content marketing",
   // "content" and "marketing" can all arrive. Listing all three reads

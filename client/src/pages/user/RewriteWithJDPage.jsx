@@ -99,6 +99,11 @@ export default function RewriteWithJDPage() {
       setResult(preview);
       setDraft(preview.draft);
       setTitle(preview.suggestedTitle);
+      // The server reads the advert for its own title when the box was
+      // left empty. Putting it back in the box is how the user finds out
+      // which role the draft was aimed at — and lets them correct it and
+      // run the rewrite again if the advert named two.
+      setJobTitle(preview.jobTitle ?? '');
       toast.success('Your CV has been rewritten for this advert. Review it before saving.');
     } catch (err) {
       // Having no primary CV is a setup problem with something to do
@@ -215,7 +220,8 @@ export default function RewriteWithJDPage() {
             className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-navy-700 dark:bg-navy-900"
           >
             <TextField
-              label="Job title"
+              label="Job title (optional)"
+              hint="Leave it blank and the advert is read for its own title."
               value={jobTitle}
               onChange={(event) => setJobTitle(event.target.value)}
               placeholder="e.g. Full Stack Developer"

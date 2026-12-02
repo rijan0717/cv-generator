@@ -898,8 +898,13 @@ describe('fixes found by running a real accountant CV through the rewrite', () =
   it('does not call the person by a title their CV does not support', () => {
     const { draft } = tailorCV(accountant, advert, { jobTitle: 'Financial Analyst' });
 
+    // The years belong to the role she has held, so that is the role the
+    // opening sentence names. The advertised one is named too — the
+    // headline above it now says "Financial Analyst" — but as the move
+    // she is making, never as who she already is.
     expect(draft.summary).toMatch(/^Accountant with/);
-    expect(draft.summary).toContain('as a Financial Analyst');
+    expect(draft.summary).toContain('Financial Analyst');
+    expect(draft.summary).not.toMatch(/^Financial Analyst with/);
   });
 });
 
@@ -911,5 +916,110 @@ describe('withArticle', () => {
     expect(withArticle('BBA')).toBe('a BBA');
     expect(withArticle('HR Officer')).toBe('an HR Officer');
     expect(withArticle('University Lecturer')).toBe('a University Lecturer');
+  });
+});
+
+/**
+ * The bug this feature was reported for.
+ *
+ * A platform engineer pasted a Junior Project Manager advert into
+ * "Tailor to a job" and got back a CV still headlined "Platform
+ * Engineer", opening "Platform Engineer with 6+ years of hands-on
+ * experience". Every honest step had run — skills were promoted, bullets
+ * re-worded, sections re-ordered — but the two lines a recruiter reads
+ * first still described the job he already has.
+ *
+ * The cause was the headline gate asking the strictest question
+ * available: does a title on this CV share a word with the advert's?
+ * "Project Manager" and "Platform Engineer" share none, so the headline
+ * was refused — even though `fieldFit` had just scored the CV a
+ * neighbouring role, and even though at that same distance the target
+ * pass will assume a skill the CV cannot evidence. The gate now asks
+ * `fieldFit`'s question instead, and the summary opens by naming the
+ * role actually held so the two lines agree.
+ */
+describe('tailoring a CV for a neighbouring role', () => {
+  const engineer = () => ({
+    title: 'My CV',
+    personal: { fullName: 'A Person', headline: 'Platform Engineer', email: 'a@example.com' },
+    summary: 'Platform engineer who builds and runs cloud infrastructure.',
+    experience: [
+      {
+        company: 'Himalaya Tech',
+        position: 'Platform Engineer',
+        startDate: '2022-01',
+        isCurrent: true,
+        description: 'Responsible for managing Kubernetes clusters for a team of 12 engineers.',
+        achievements: [
+          'Reduced deployment time by 40% by rebuilding the release pipeline',
+          'Coordinated weekly planning meetings and reported progress to stakeholders',
+        ],
+      },
+    ],
+    education: [{ institution: 'TU', degree: 'BSc', fieldOfStudy: 'Computer Science' }],
+    skills: [
+      { name: 'Kubernetes', level: 'Advanced' },
+      { name: 'Docker', level: 'Advanced' },
+    ],
+    projects: [],
+    certifications: [],
+    languages: [],
+    references: [],
+    settings: {},
+  });
+
+  const PM_ADVERT =
+    'Junior Project Manager\nAs a Junior Project Manager you will work as part of a dedicated ' +
+    'team of engineers delivering software for the public sector. Develop project deliverables, ' +
+    'status reports, project plans and schedules. Provide regular status updates and report to ' +
+    'clients. Record, triage, track and escalate client issues. Lead client meetings and product ' +
+    'demonstrations. Develop and document client requirements. Prior project management ' +
+    'experience using both Agile and Waterfall techniques in IT-related projects. Knowledge of ' +
+    'the Software Development Life Cycle (SDLC).';
+
+  it('points the headline at the advertised role', () => {
+    const { draft, fieldFit: fit } = tailorCV(engineer(), PM_ADVERT, {
+      jobTitle: 'Junior Project Manager',
+    });
+
+    expect(fit.level).not.toBe('different');
+    expect(fit.sharesTitle).toBe(false);
+    expect(draft.personal.headline).toBe('Junior Project Manager');
+  });
+
+  it('opens the summary with the role actually held, not the advertised one', () => {
+    // The years are real and they belong to the engineering role. The
+    // headline's claim and the summary's claim have to be able to stand
+    // next to each other on the page.
+    const { draft } = tailorCV(engineer(), PM_ADVERT, { jobTitle: 'Junior Project Manager' });
+
+    expect(draft.summary).toMatch(/^Platform Engineer with \d+\+ years/);
+    expect(draft.summary).toContain('Junior Project Manager');
+  });
+
+  it('says in the change log that the headline is a step across', () => {
+    const { changes } = tailorCV(engineer(), PM_ADVERT, { jobTitle: 'Junior Project Manager' });
+    const headlineChange = changes.find((change) => change.field === 'headline');
+
+    expect(headlineChange.after).toBe('Junior Project Manager');
+    expect(headlineChange.reason).toContain('step across');
+  });
+
+  it('scores the draft above the CV it started from', () => {
+    const cv = engineer();
+    const { draft } = tailorCV(cv, PM_ADVERT, { jobTitle: 'Junior Project Manager' });
+
+    expect(analyseMatch(draft, PM_ADVERT).matchScore).toBeGreaterThan(
+      analyseMatch(cv, PM_ADVERT).matchScore,
+    );
+  });
+
+  it('still refuses the headline when the advert is from a different field', () => {
+    // The gate moved; it did not open. A shop CV against a backend
+    // advert is the case it exists for.
+    const { draft, notes } = tailorCV(shopCV(), BACKEND_ADVERT, { jobTitle: 'Backend Developer' });
+
+    expect(draft.personal.headline).toBe('Sales Assistant');
+    expect(notes.some((note) => note.includes('headline was left'))).toBe(true);
   });
 });

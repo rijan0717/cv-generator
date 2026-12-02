@@ -271,12 +271,28 @@ disagree about what the advert is asking for.
 1. **Weight the advert.** Build the relevance profile above, and measure how
    close the CV already is to the advert's field (section 3.8).
 2. **Headline.** Set it to the advertised job title — but only where the CV
-   supports it. If none of the person's own job titles shares a meaningful
-   word with the advert's, their headline is left alone and the user is told
-   why. An unguarded headline produced drafts that contradicted themselves on
+   supports it. "Supports" means the field-fit question of section 3.8: the
+   headline moves on an advert from the same or a neighbouring field, and is
+   left alone, with a note saying why, on one from a different field.
+   An unguarded headline produced drafts that contradicted themselves on
    their first two lines: headlined "Accountant", opening "React Developer
    with 7+ years". The summary was already guarded this way; the headline was
    not.
+
+   The first version of the guard asked a stricter question — does a job title
+   on this CV share a meaningful word with the advert's? — and refused too
+   much. A platform engineer's CV tailored for a Junior Project Manager advert
+   came back still headlined "Platform Engineer", although the CV described
+   coordinating a team, reporting to stakeholders and escalating client
+   issues, and although the field fit had scored it a neighbouring role. The
+   gate was stricter than the two levers of section 3.8 beside it, which at
+   that same distance will assume a skill the CV cannot evidence. Where the
+   headline moves to a title the CV's own titles do not share, the summary's
+   opening sentence names both — "Platform Engineer with 6+ years of hands-on
+   experience, now moving into Junior Project Manager work" — so the two lines
+   agree, the years stay attached to the role actually held, and the change
+   log says plainly that this is a step across.
+
 3. **Skills.** Split the advert's skills three ways (section 3.5).
 4. **Experience.** Re-word each line (section 3.6), re-order each role's
    achievements by relevance, tie-broken by whether the line quantifies
@@ -291,6 +307,77 @@ disagree about what the advert is asking for.
    bottom. A margin of 0.02 stops near-equal sections swapping on noise.
 8. **Reach the target score**, as far as the field fit allows (section 3.8).
 9. **Fill the page** (section 3.10).
+
+### 3.4a Reading a pasted advert
+
+File: `server/src/algorithms/tailor/advert.js`.
+
+A job chosen from the board arrives as fields: a title, a description, a list
+of skill tags. A pasted one arrives as whatever was on the clipboard, and the
+title box above it is optional. Two steps put the pasted shape back into the
+structured one before anything weighs it.
+
+`normaliseAdvertText` strips markup, bullet glyphs and entities. These are not
+harmless: tokenising a page copied out of a browser turns `<p>` and `<li>` into
+the terms "p" and "li", which the weighting then treats as words of the advert.
+
+`inferJobTitle` finds the role when the title box was left empty, in five
+passes of decreasing confidence:
+
+1. A labelled line — "Job Title: Junior Project Manager".
+2. A short line near the top ending in a word that names a role — the heading
+   of a pasted job page, with any location or working arrangement trimmed off.
+3. The sentence that introduces the role — "As a Junior Project Manager at JD
+   Software, you will…", "We are hiring a Staff Nurse".
+4. The opening words of the advert itself — "Payroll administrator **to** run
+   the monthly payroll", "Frontend developer **needed** to build responsive
+   interfaces". The shortest prefix ending in a role noun wins, and it is only
+   accepted when the next word is one that joins the role to the work. That
+   test is what keeps a duty from being read as a vacancy: "Lead client
+   meetings" also begins with a word the role list knows, but "client" is not
+   a connector. Only the first three lines are searched, or the same rule
+   would read the first bullet of a responsibilities list as the job title.
+5. Nothing.
+
+Returning nothing is a correct answer — the headline is then left alone and
+the summary drops its closing sentence, both of which the rest of the module
+already handles. A wrong guess would put a job the advert never mentioned on
+the first line of somebody's CV, so a candidate is only accepted when it is
+short and ends in a role noun.
+
+**Measured over the 32 seed adverts**, pasted in nine shapes: with any heading
+at all — a title line, capitals, a title with a location after it, a labelled
+field, HTML, bullets, or three paragraphs of company blurb first — 32 of 32.
+Pasted as the body alone, which is the commonest shape and the one pass 4 was
+added for, 1 of 32 before and 32 of 32 after. Pasted as a bare list of duties
+that never names the role, 0 of 32 — correctly, because the title is not in
+the text.
+
+The title then joins the text that gets weighted, exactly as a board job's
+does. Before this it did not, and an advert whose body never repeated its own
+title was weighted without the one term it was most reliably about.
+
+**One reader, three features.** `readPastedAdvert` does those three things —
+clean, find the title, put the title in the text — and the rewrite, the match
+analyser and the cover letter all call it. Each of them used to resolve its own
+paste, so each carried the same two bugs independently, and the same advert
+pasted into two of them was two different documents. Two consequences were
+worse than in the rewrite:
+
+- **The match analyser stores what it analysed.** `JobMatch.jobDescription` is
+  the corpus every later analysis and every rewrite is weighted against, so a
+  page of HTML pasted once put "p", "li" and "div" into the vocabulary of the
+  job market permanently, for every user.
+- **The cover letter says the title out loud.** It is the subject line and the
+  first sentence, so an advert pasted with the title box empty produced a
+  letter that never named the job being applied for.
+
+`workSection` finds where an advert stops describing the company and starts
+describing the job — the line reading "Responsibilities", "Requirements",
+"What you'll do". The focus line of section 3.8 prefers terms found below it,
+because weight alone cannot tell the work from the employer: a company
+paragraph is full of rare words (a town, a sector, a product name) and rare is
+what TF-IDF rewards.
 
 ### 3.5 The three kinds of skill
 

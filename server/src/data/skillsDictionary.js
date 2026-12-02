@@ -154,6 +154,68 @@ export const SKILLS = [
   { name: 'Project Management', aliases: ['project management'], category: 'Business' },
   { name: 'Sales', aliases: ['sales'], category: 'Business' },
   { name: 'Marketing', aliases: ['marketing'], category: 'Business' },
+
+  // --- Delivery and project work ---
+  //
+  // Added after a Junior Project Manager advert was run through the
+  // rewrite and the only skills it could find in it were "Project
+  // Management" and "Agile". An advert's requirements are most of what
+  // the match score measures, so a role whose vocabulary the dictionary
+  // does not hold scores every CV against it as a near miss — and the
+  // rewrite, having nothing to promote or suggest, has nothing to say.
+  // These are the terms that advert and others like it actually use.
+  { name: 'Waterfall', aliases: ['waterfall'], category: 'Process' },
+  {
+    name: 'SDLC',
+    aliases: ['sdlc', 'software development life cycle', 'software development lifecycle'],
+    category: 'Process',
+  },
+  {
+    name: 'Stakeholder Management',
+    aliases: ['stakeholder management', 'stakeholder engagement', 'stakeholders'],
+    category: 'Business',
+  },
+  {
+    name: 'Requirements Gathering',
+    aliases: ['requirements gathering', 'requirements analysis', 'client requirements'],
+    category: 'Business',
+  },
+  { name: 'Risk Management', aliases: ['risk management'], category: 'Business' },
+  {
+    name: 'Project Planning',
+    aliases: ['project planning', 'project plans', 'project plan', 'project schedules'],
+    category: 'Business',
+  },
+  { name: 'Business Analysis', aliases: ['business analysis'], category: 'Business' },
+  { name: 'Change Management', aliases: ['change management'], category: 'Business' },
+  {
+    name: 'Budgeting',
+    aliases: ['budgeting', 'budgets', 'budget management'],
+    category: 'Business',
+  },
+  // Deliberately not aliased to the bare word "documentation", which
+  // appears in almost every technical advert and would then be counted
+  // as a requirement of all of them. The phrases below are the ones that
+  // name it as a thing the job actually produces.
+  {
+    name: 'Documentation',
+    aliases: ['technical documentation', 'status reports', 'project documentation'],
+    category: 'Business',
+  },
+  {
+    name: 'Communication',
+    aliases: ['communication', 'written and verbal communication', 'communication skills'],
+    category: 'Business',
+  },
+  { name: 'MS Project', aliases: ['ms project', 'microsoft project'], category: 'Tool' },
+  { name: 'Confluence', aliases: ['confluence'], category: 'Tool' },
+  { name: 'Trello', aliases: ['trello'], category: 'Tool' },
+  { name: 'Asana', aliases: ['asana'], category: 'Tool' },
+  {
+    name: 'PMP',
+    aliases: ['pmp', 'project management professional'],
+    category: 'Certification',
+  },
 ];
 
 /**

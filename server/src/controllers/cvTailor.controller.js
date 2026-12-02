@@ -21,6 +21,7 @@ import { CV } from '../models/CV.js';
 import { Job } from '../models/Job.js';
 import { JobMatch } from '../models/JobMatch.js';
 import { tailorCV } from '../algorithms/cvTailor.js';
+import { readPastedAdvert } from '../algorithms/tailor/advert.js';
 import { analyseMatch } from '../algorithms/jobMatcher.js';
 import { scoreCV } from '../algorithms/cvStrengthScorer.js';
 import { logActivity } from '../services/activityLogger.js';
@@ -104,7 +105,11 @@ async function resolveJob(body) {
     };
   }
 
-  return { jobText: jobDescription, jobTitle: jobTitle || '', job: null };
+  // A pasted advert is cleaned and read for its own title before
+  // anything weighs it, so that a paste and the same advert on the board
+  // reach the rewrite as the same thing. The match analyser and the
+  // cover letter share this function for the same reason.
+  return { ...readPastedAdvert(jobDescription, jobTitle), job: null };
 }
 
 /**

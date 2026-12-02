@@ -361,3 +361,77 @@ describe('POST /api/cvs/:id/tailor/save', () => {
     expect(res.body.data.cv.tailoredFor.matchScore).toBeNull();
   });
 });
+
+/**
+ * What a pasted advert goes through before the rewrite sees it.
+ *
+ * A job chosen from the board arrives as fields. A pasted one arrives as
+ * whatever was on the clipboard, and the title box above it is optional
+ * — most people leave it empty. Before this, that cost the rewrite the
+ * one line an advert is most reliably about: the title never joined the
+ * text that gets weighted, and with the box empty there was no title at
+ * all, so the headline was left alone and the saved CV was named
+ * "<name>-tailored".
+ */
+describe('POST /api/cvs/:id/tailor — a pasted advert', () => {
+  const PASTED =
+    'About JD Software\n' +
+    'JD Software is a growing GovTech company based in Salem, MA.\n\n' +
+    'As a Junior Project Manager at JD Software, you will work as part of a dedicated team ' +
+    'of engineers. Develop project deliverables, status reports, project plans and schedules. ' +
+    'Lead client meetings and product demonstrations. Develop and document client requirements. ' +
+    'Prior project management experience using both Agile and Waterfall techniques.';
+
+  it('reads the advert for its own title when the title box is empty', async () => {
+    const agent = await signUp('pasted@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent.post(`/api/cvs/${cvId}/tailor`).send({ jobDescription: PASTED });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.jobTitle).toBe('Junior Project Manager');
+
+    // And so the offered CV title names the job rather than nothing.
+    expect(res.body.data.suggestedTitle).toContain('Junior Project Manager');
+  });
+
+  it('keeps the title the user typed over the one in the text', async () => {
+    const agent = await signUp('typed@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent
+      .post(`/api/cvs/${cvId}/tailor`)
+      .send({ jobDescription: PASTED, jobTitle: 'Project Coordinator' });
+
+    expect(res.body.data.jobTitle).toBe('Project Coordinator');
+  });
+
+  it('strips markup pasted out of a careers page', async () => {
+    const agent = await signUp('markup@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent
+      .post(`/api/cvs/${cvId}/tailor`)
+      .send({ jobDescription: `<h1>Junior Project Manager</h1><p>${PASTED}</p>` });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.jobTitle).toBe('Junior Project Manager');
+  });
+
+  it('still answers when the advert names no role at all', async () => {
+    // No title is a correct answer, not an error: the headline is left
+    // alone and everything else still runs.
+    const agent = await signUp('untitled@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent.post(`/api/cvs/${cvId}/tailor`).send({
+      jobDescription:
+        'We are a friendly team in central Kathmandu and we are growing fast. Get in touch ' +
+        'if that sounds like the kind of place you would enjoy working in this year.',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.jobTitle).toBe('');
+    expect(res.body.data.draft.personal.headline).toBe('Junior Developer');
+  });
+});

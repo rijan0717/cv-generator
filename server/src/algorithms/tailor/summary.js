@@ -125,6 +125,7 @@ export function buildSummary(
   {
     targetTitle,
     appliedRole = targetTitle,
+    bridgeTitle = '',
     namedSkills,
     maxWords = TAILOR_CONFIG.summary.maxWords,
     maxSkillsNamed = TAILOR_CONFIG.summary.maxSkillsNamed,
@@ -138,7 +139,26 @@ export function buildSummary(
   const years = yearsOfExperience(cv.experience);
   const roles = (cv.experience ?? []).filter((entry) => entry?.position).length;
 
-  if (role && years >= 1) {
+  // When the headline has moved to the advertised role and the CV's own
+  // titles do not share a word with it, the opening sentence has to carry
+  // both: the role held, which is where the years come from and must stay
+  // true, and the role being moved into, which is what the headline above
+  // it now claims. Said in one sentence the two agree. Said in neither,
+  // the draft reads as a platform engineer applying to be a platform
+  // engineer under a project manager's headline.
+  const bridge = tidy(bridgeTitle || '');
+
+  if (role && bridge && years >= 1) {
+    sentences.push(
+      pick([
+        `${role} with ${years}+ years of hands-on experience, now moving into ${bridge} work.`,
+        `${role} with ${years}+ years' experience, now targeting ${withArticle(bridge)} role.`,
+        `${role} with ${years}+ years of practical experience, applying it to ${bridge} work.`,
+      ]),
+    );
+  } else if (role && bridge) {
+    sentences.push(`${role} moving into ${bridge} work.`);
+  } else if (role && years >= 1) {
     sentences.push(
       pick([
         `${role} with ${years}+ years of hands-on experience.`,
@@ -196,8 +216,13 @@ export function buildSummary(
     sentences.push(tidy(`Holds ${withArticle(degree)}${field}${place}.`));
   }
 
-  // 5. Intent, by the advertised title — this is what they are applying for.
-  if (appliedRole) {
+  // 5. Intent, by the advertised title — this is what they are applying
+  //    for. Skipped when the opening sentence has already said it: a
+  //    summary that both opens and closes on "Junior Project Manager"
+  //    reads as a template with one word in it.
+  const alreadyStated = bridge && tidy(appliedRole ?? '').toLowerCase() === bridge.toLowerCase();
+
+  if (appliedRole && !alreadyStated) {
     const applied = tidy(appliedRole);
     sentences.push(
       pick([
