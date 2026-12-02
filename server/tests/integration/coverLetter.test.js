@@ -181,3 +181,42 @@ describe('POST /api/cover-letters/preview', () => {
     expect(activity.body.data.jobMatches ?? []).toEqual([]);
   });
 });
+
+/**
+ * The same pasted-advert handling as the rewrite and the analyser.
+ *
+ * The title is more visible in a letter than anywhere else: it is the
+ * subject line and the first sentence. An advert pasted with the title
+ * box left empty produced a letter that never named the job.
+ */
+describe('POST /api/cover-letters/preview — a pasted advert', () => {
+  it('names the role the advert names, with the title box empty', async () => {
+    const { agent, cvId } = await seekerWithCV();
+
+    const res = await agent.post('/api/cover-letters/preview').send({
+      cvId,
+      companyName: 'Himalaya Logistics',
+      jobDescription:
+        'Operations manager to run our fulfilment function. Strong Excel and SQL skills ' +
+        'are essential, and experience with Python would help.',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.subject).toContain('Operations Manager');
+    expect(res.body.data.body).toContain('Operations Manager');
+  });
+
+  it('keeps markup out of the letter', async () => {
+    const { agent, cvId } = await seekerWithCV();
+
+    const res = await agent.post('/api/cover-letters/preview').send({
+      cvId,
+      companyName: 'Himalaya Logistics',
+      jobTitle: 'Operations Manager',
+      jobDescription: `<p>${ADVERT}</p><ul><li>Excel</li><li>SQL</li></ul>`,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.body).not.toMatch(/<[a-z]/i);
+  });
+});

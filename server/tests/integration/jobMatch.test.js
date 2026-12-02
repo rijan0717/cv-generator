@@ -191,7 +191,13 @@ describe('Match history', () => {
     const res = await owner.get(`/api/job-match/${matchId}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.jobMatch.jobDescription).toBe(ADVERT);
+
+    // What was stored is what was analysed, which carries the title the
+    // way a board job's text does — the stored advert is the corpus every
+    // later analysis is weighted against, so the two kinds of advert have
+    // to be stored in the same shape.
+    expect(res.body.data.jobMatch.jobDescription).toBe(`Backend Developer\n${ADVERT}`);
+    expect(res.body.data.jobMatch.jobTitle).toBe('Backend Developer');
     expect(res.body.data.jobMatch.cv.title).toBe('Backend CV');
   });
 
@@ -339,5 +345,71 @@ describe('POST /api/job-match/scores', () => {
     const res = await owner.post('/api/job-match/scores').send({ jobIds: [jobId] });
 
     expect(res.body.data.scores[0].tailored).toBeNull();
+  });
+});
+
+/**
+ * A pasted advert reaches the analyser the same way it reaches the
+ * rewrite.
+ *
+ * This route resolved its own paste, so it carried the two bugs the
+ * rewrite carried: markup went to the weighting as terms, and the title
+ * box being empty meant no title at all. Here it also *persists* them —
+ * what is stored on the JobMatch is the corpus every later analysis and
+ * every rewrite is weighted against, so a page of HTML pasted once put
+ * "p", "li" and "div" into the vocabulary of the job market for good.
+ */
+describe('POST /api/job-match — a pasted advert', () => {
+  const PASTED =
+    'Backend developer to design and build REST APIs using Node.js and Express. ' +
+    'You will model data in MongoDB, write unit tests and deploy with Docker on AWS.';
+
+  it('reads the advert for its own title when the title box is empty', async () => {
+    const agent = await signUp('paste@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent.post('/api/job-match').send({ cvId, jobDescription: PASTED });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.jobMatch.jobTitle).toBe('Backend Developer');
+  });
+
+  it('never stores markup in the corpus', async () => {
+    const agent = await signUp('markup@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const res = await agent
+      .post('/api/job-match')
+      .send({ cvId, jobDescription: `<h1>Backend Developer</h1><ul><li>${PASTED}</li></ul>` });
+
+    expect(res.status).toBe(201);
+
+    const stored = res.body.data.jobMatch.jobDescription;
+    expect(stored).not.toMatch(/<[a-z]/i);
+    expect(stored).toContain('REST APIs');
+  });
+
+  it('scores a pasted advert as it scores the same advert from the board', async () => {
+    // The two paths have to agree, or the number on the job page and the
+    // number on the match page describe the same pair of documents
+    // differently.
+    const agent = await signUp('agree@example.com');
+    const cvId = await createFilledCV(agent);
+
+    const employer = await employerWithCompany();
+    const job = await employer
+      .post('/api/jobs')
+      .send({ title: 'Backend Developer', description: ADVERT });
+
+    const fromBoard = await agent
+      .post('/api/job-match')
+      .send({ cvId, jobId: job.body.data.job._id });
+    const fromPaste = await agent
+      .post('/api/job-match')
+      .send({ cvId, jobDescription: ADVERT, jobTitle: 'Backend Developer' });
+
+    expect(
+      Math.abs(fromBoard.body.data.jobMatch.matchScore - fromPaste.body.data.jobMatch.matchScore),
+    ).toBeLessThanOrEqual(10);
   });
 });

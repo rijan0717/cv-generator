@@ -14,6 +14,7 @@
 import { CV } from '../models/CV.js';
 import { JobMatch } from '../models/JobMatch.js';
 import { composeCoverLetter } from '../algorithms/coverLetterComposer.js';
+import { readPastedAdvert } from '../algorithms/tailor/advert.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -56,9 +57,16 @@ async function findOwnedCV(cvId, userId) {
  * @returns {Promise<void>}
  */
 export async function previewCoverLetter(req, res) {
-  const { cvId, companyName, jobTitle, jobDescription, recipientName } = req.body;
+  const { cvId, companyName, jobDescription, recipientName } = req.body;
 
   const cv = await findOwnedCV(cvId, req.user._id);
+
+  // Cleaned and read for its own title, exactly as the rewrite and the
+  // match analyser read a paste. The title matters more visibly here
+  // than anywhere else: it is the subject line and the first sentence
+  // of the letter, so an advert pasted without one produced "I am
+  // writing to apply to Acme Ltd" where it should have named the job.
+  const { jobText, jobTitle } = readPastedAdvert(jobDescription, req.body.jobTitle);
 
   // Only loaded when there is an advert to weight against it; with no
   // advert the composer never builds a profile, so the query would be
@@ -74,7 +82,7 @@ export async function previewCoverLetter(req, res) {
   const letter = composeCoverLetter(cv, {
     companyName,
     jobTitle,
-    jobDescription,
+    jobDescription: jobText,
     recipientName,
     priorJobDescriptions: previous.map((entry) => entry.jobDescription),
   });

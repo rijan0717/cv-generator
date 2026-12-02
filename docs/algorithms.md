@@ -357,6 +357,21 @@ The title then joins the text that gets weighted, exactly as a board job's
 does. Before this it did not, and an advert whose body never repeated its own
 title was weighted without the one term it was most reliably about.
 
+**One reader, three features.** `readPastedAdvert` does those three things —
+clean, find the title, put the title in the text — and the rewrite, the match
+analyser and the cover letter all call it. Each of them used to resolve its own
+paste, so each carried the same two bugs independently, and the same advert
+pasted into two of them was two different documents. Two consequences were
+worse than in the rewrite:
+
+- **The match analyser stores what it analysed.** `JobMatch.jobDescription` is
+  the corpus every later analysis and every rewrite is weighted against, so a
+  page of HTML pasted once put "p", "li" and "div" into the vocabulary of the
+  job market permanently, for every user.
+- **The cover letter says the title out loud.** It is the subject line and the
+  first sentence, so an advert pasted with the title box empty produced a
+  letter that never named the job being applied for.
+
 `workSection` finds where an advert stops describing the company and starts
 describing the job — the line reading "Responsibilities", "Requirements",
 "What you'll do". The focus line of section 3.8 prefers terms found below it,

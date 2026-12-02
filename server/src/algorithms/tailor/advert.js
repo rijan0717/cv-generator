@@ -488,3 +488,40 @@ export function workSection(text) {
 
   return start === -1 ? '' : lines.slice(start).join('\n');
 }
+
+/**
+ * Reads a pasted advert into the shape a board job already has.
+ *
+ * Every feature that accepts a pasted advert — the rewrite, the match
+ * analyser, the cover letter — needs the same three things done to it,
+ * and each of them had the same two bugs because each resolved the
+ * paste itself:
+ *
+ *   1. **Clean it.** Markup copied out of a browser reaches the
+ *      weighting as the terms "p", "li" and "strong" otherwise.
+ *   2. **Find the title**, because the box above the paste is optional
+ *      and most people leave it empty.
+ *   3. **Put the title into the text that gets weighted**, which is
+ *      what a board job does with its own title. Without it the one
+ *      term an advert is most reliably about is missing from the
+ *      profile.
+ *
+ * Done here, once, so the three features cannot drift apart in what
+ * they make of the same paste — a CV tailored for an advert and the
+ * same advert analysed on the match page have to agree about what it
+ * asks for, or the two numbers the user is shown are not comparable.
+ *
+ * @param {string} jobDescription - Whatever was pasted.
+ * @param {string} [jobTitle] - What the user typed in the title box.
+ * @returns {{jobText: string, jobTitle: string}} The advert as the
+ *   algorithms expect it, and the title to show and store.
+ */
+export function readPastedAdvert(jobDescription, jobTitle = '') {
+  const description = normaliseAdvertText(jobDescription ?? '');
+  const title = String(jobTitle ?? '').trim() || inferJobTitle(description);
+
+  return {
+    jobText: title ? `${title}\n${description}` : description,
+    jobTitle: title,
+  };
+}

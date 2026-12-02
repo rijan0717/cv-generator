@@ -10,6 +10,7 @@ import { CV } from '../models/CV.js';
 import { Job } from '../models/Job.js';
 import { JobMatch } from '../models/JobMatch.js';
 import { analyseMatch, scoreJobsAgainstCV } from '../algorithms/jobMatcher.js';
+import { readPastedAdvert } from '../algorithms/tailor/advert.js';
 import { parseCVText } from '../algorithms/cvImportParser.js';
 import { scoreCV } from '../algorithms/cvStrengthScorer.js';
 import { extractText } from '../services/documentTextService.js';
@@ -90,11 +91,16 @@ async function resolveJobText(body) {
     };
   }
 
-  return {
-    jobText: jobDescription,
-    jobTitle: jobTitle || '',
-    jobId: null,
-  };
+  // A pasted advert is cleaned and read for its own title first, the
+  // same way the rewrite reads one. It matters more here than anywhere
+  // else, because what this function returns is what gets **stored**:
+  // `jobDescription` on the JobMatch is the corpus every later analysis
+  // and every rewrite is weighted against. A block of HTML pasted once
+  // used to put "p", "li" and "div" into that corpus for good, where
+  // they counted as vocabulary of the job market.
+  const { jobText, jobTitle: title } = readPastedAdvert(jobDescription, jobTitle);
+
+  return { jobText, jobTitle: title, jobId: null };
 }
 
 /**
