@@ -6,11 +6,18 @@
  * error handler.
  */
 import { User } from '../models/User.js';
-import { signAuthToken, setAuthCookie, clearAuthCookie } from '../services/tokenService.js';
+import {
+  signAuthToken,
+  setAuthCookie,
+  clearAuthCookie,
+  signPasswordResetToken,
+  verifyPasswordResetToken,
+} from '../services/tokenService.js';
 import { logActivity } from '../services/activityLogger.js';
 import { sendSuccess, sendCreated } from '../utils/apiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { verifyGoogleCredential } from '../services/googleAuthService.js';
+import { issueResetCode, verifyResetCode, consumeReset } from '../services/passwordResetService.js';
 import { env } from '../config/env.js';
 
 /**
@@ -165,6 +172,145 @@ export async function googleLogin(req, res) {
 
   const message = isNew ? 'Your account has been created' : 'You are now logged in';
   sendSuccess(res, { user: user.toPublicJSON(), isNew }, message);
+}
+
+/**
+ * The reply to a reset request, whatever the address. It is the same
+ * sentence for a registered account, an unknown address, a blocked
+ * account and a deleted one, so the form cannot be used to find out
+ * which addresses have accounts. The words are chosen to be true in
+ * every case.
+ */
+const RESET_REQUEST_REPLY =
+  'If that email address has an account, a reset code is on its way to it';
+
+/**
+ * POST /api/auth/forgot-password
+ * Step one of a password reset: emails a six-digit code to the account.
+ *
+ * Step by step:
+ *   1. Look the account up. Blocked and deleted accounts are skipped the
+ *      same way an unknown address is: they cannot log in, so a new
+ *      password would do them no good, and saying so would reveal them.
+ *   2. Issue and send the code (passwordResetService).
+ *   3. Reply with the one neutral sentence, whether or not anything was
+ *      sent — see RESET_REQUEST_REPLY.
+ *
+ * A Google-only account is *not* skipped: this is how it gets a password.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @returns {Promise<void>}
+ */
+export async function forgotPassword(req, res) {
+  // 1.
+  const user = await User.findOne({
+    email: req.body.email.toLowerCase(),
+    isDeleted: false,
+    status: 'active',
+  });
+
+  // 2.
+  if (user) {
+    await issueResetCode(user, req.ip);
+    await logActivity({ userId: user._id, action: 'PASSWORD_RESET_REQUEST', ip: req.ip });
+  }
+
+  // 3.
+  sendSuccess(res, null, RESET_REQUEST_REPLY);
+}
+
+/**
+ * POST /api/auth/verify-otp
+ * Step two: checks the typed code and hands back a short-lived reset
+ * token. The token, not the code, is what the final step accepts, so the
+ * code is sent once and the new password is never sent beside it.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @returns {Promise<void>}
+ */
+export async function verifyResetOtp(req, res) {
+  const user = await User.findOne({
+    email: req.body.email.toLowerCase(),
+    isDeleted: false,
+    status: 'active',
+  });
+
+  // No account means no live code, which is the same refusal the service
+  // gives for a wrong code — deliberately indistinguishable.
+  if (!user) {
+    throw ApiError.badRequest('That code is not valid. Please request a new one');
+  }
+
+  const reset = await verifyResetCode(user, req.body.code);
+  const resetToken = signPasswordResetToken(reset._id, user._id);
+
+  sendSuccess(res, { resetToken }, 'Code accepted. Choose a new password');
+}
+
+/**
+ * POST /api/auth/reset-password
+ * Step three: saves the new password against the reset token.
+ *
+ * Step by step:
+ *   1. Check the token's signature, expiry and purpose.
+ *   2. Load the account and refuse a password that is simply the one it
+ *      already has. This runs before the code is spent, so retyping the
+ *      old password by habit costs nothing — the same code still works
+ *      once a different password is entered. A Google-only account has no
+ *      password yet, so nothing is compared and any password is accepted.
+ *   3. Spend the reset record the token names (passwordResetService) —
+ *      refused if it was already spent or has expired, whatever the token
+ *      itself says.
+ *   4. Save the new password; the model's pre-save hook hashes it and
+ *      marks the account as having one.
+ *   5. Clear any session cookie this browser holds. Whoever is doing this
+ *      has just proved they own the email address, and should start
+ *      clean rather than inherit a session that may belong to someone
+ *      else at the keyboard.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @returns {Promise<void>}
+ */
+export async function resetPassword(req, res) {
+  // 1.
+  let claims;
+  try {
+    claims = verifyPasswordResetToken(req.body.resetToken);
+  } catch {
+    throw ApiError.badRequest('This reset link has expired. Please request a new code');
+  }
+
+  // 2.
+  const user = await User.findOne({
+    _id: claims.sub,
+    isDeleted: false,
+    status: 'active',
+  }).select('+passwordHash');
+  if (!user) {
+    throw ApiError.badRequest('This reset link has expired. Please request a new code');
+  }
+
+  if (await user.comparePassword(req.body.password)) {
+    const reuseMessage = 'That is your current password. Please choose a different one';
+    throw ApiError.badRequest(reuseMessage, [{ field: 'password', message: reuseMessage }]);
+  }
+
+  // 3.
+  await consumeReset(claims.rid, claims.sub);
+
+  // 4.
+  user.passwordHash = req.body.password;
+  await user.save();
+
+  // 5.
+  clearAuthCookie(res);
+
+  await logActivity({ userId: user._id, action: 'PASSWORD_RESET', ip: req.ip });
+
+  sendSuccess(res, null, 'Your password has been changed. Please log in with it');
 }
 
 /**

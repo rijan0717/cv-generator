@@ -183,6 +183,26 @@ html.theme-orange .cvg-gradient-text {
 }
 
 /*
+ * A light tint of the brand gradient, for a panel large enough to fill
+ * half a screen — the full-strength wine of `.cvg-gradient-bg` reads fine
+ * on a button, but washes out everything printed on it at that size. The
+ * ink is set here too, rather than left to a `text-white` utility in the
+ * markup, because it has to flip from dark-on-light to dark-on-light-peach
+ * between the two themes rather than simply disappearing with the class.
+ */
+.cvg-gradient-bg-soft {
+  background-color: #f2bec6;
+  background-image: linear-gradient(135deg, #f8dee2 0%, #f0b9c2 55%, #dd919d 100%);
+  color: #4a0509;
+}
+
+html.theme-orange .cvg-gradient-bg-soft {
+  background-color: #ffe8d6;
+  background-image: linear-gradient(135deg, #fff3ea 0%, #ffe2c7 55%, #ffc89b 100%);
+  color: #1a1a1a;
+}
+
+/*
  * The headline shimmer.
  *
  * A wide gradient slid slowly across the clipped text, so the highlight

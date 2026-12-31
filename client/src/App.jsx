@@ -33,6 +33,7 @@ import ContentPage from './pages/content/ContentPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import RegisterPage from './pages/auth/RegisterPage.jsx';
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx';
 import PublicRewritePage from './pages/PublicRewritePage.jsx';
 import PublicBuilderPage from './pages/PublicBuilderPage.jsx';
 import SeekerDashboardPage from './pages/user/SeekerDashboardPage.jsx';
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/" element={<HomeRoute />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/health" element={<HealthPage />} />
 
         {/* One public page per header-menu entry. Most of the tools are

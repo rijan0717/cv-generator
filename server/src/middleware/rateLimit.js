@@ -95,6 +95,31 @@ export const publicRewriteLimiter = isTest
     });
 
 /**
+ * Limits the password reset routes to 5 per 15 minutes per IP address.
+ *
+ * Tighter than the login limiter because these routes are a worse place
+ * to be guessed at: a login attempt tests one password, but a reset code
+ * is six digits with no letters, so without a limit it could be run
+ * through in minutes. The code itself also dies after five wrong answers
+ * (see passwordResetService), so this limiter is the second lock, not
+ * the only one. Five is enough to mistype the code, ask for a new one and
+ * try again.
+ */
+export const passwordResetLimiter = isTest
+  ? passThrough
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 5,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: {
+        success: false,
+        data: null,
+        message: 'Too many password reset attempts. Please try again in 15 minutes',
+      },
+    });
+
+/**
  * Limits mail operations to 20 per hour per account.
  *
  * Unlike the others this one guards something that leaves the building.
