@@ -82,7 +82,15 @@ export default function Layout() {
    * which made Privacy and Terms unreachable from anywhere a visitor
    * actually was.
    */
-  const PUBLIC_PREFIXES = ['/jobs', '/blog', '/p/', '/login', '/register', '/features'];
+  const PUBLIC_PREFIXES = [
+    '/jobs',
+    '/blog',
+    '/p/',
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/features',
+  ];
   const showFooter =
     pathname === '/' || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 

@@ -7,12 +7,15 @@ import {
   register,
   login,
   googleLogin,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
   logout,
   getCurrentUser,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { loginLimiter, registerLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, registerLimiter, passwordResetLimiter } from '../middleware/rateLimit.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
@@ -71,6 +74,41 @@ router.post(
   [body('credential').isString().notEmpty().withMessage('Google sign-in did not return a token')],
   validate,
   asyncHandler(googleLogin),
+);
+
+// Password reset by emailed code, in three steps. All three share one
+// tight limiter: together they are one door, and the code is the key.
+router.post(
+  '/forgot-password',
+  passwordResetLimiter,
+  [body('email').trim().isEmail().withMessage('Please enter a valid email address')],
+  validate,
+  asyncHandler(forgotPassword),
+);
+
+router.post(
+  '/verify-otp',
+  passwordResetLimiter,
+  [
+    body('email').trim().isEmail().withMessage('Please enter a valid email address'),
+    body('code')
+      .trim()
+      .matches(/^\d{6}$/)
+      .withMessage('The code is six digits'),
+  ],
+  validate,
+  asyncHandler(verifyResetOtp),
+);
+
+router.post(
+  '/reset-password',
+  passwordResetLimiter,
+  [
+    body('resetToken').isString().notEmpty().withMessage('The reset token is missing'),
+    ...passwordRules('password'),
+  ],
+  validate,
+  asyncHandler(resetPassword),
 );
 
 router.post('/logout', logout);

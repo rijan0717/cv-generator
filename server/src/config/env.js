@@ -99,6 +99,28 @@ export const env = {
     tokenKey: optional('GMAIL_TOKEN_KEY', ''),
   },
 
+  // --- Outgoing mail -------------------------------------------------------
+  // The one email this application sends on its own behalf: the password
+  // reset code. "Connect Gmail" above cannot do this job — it writes mail
+  // *as the signed-in user*, and someone who has forgotten their password
+  // is not signed in. So this is a plain SMTP account the server owns.
+  //
+  // For Gmail, `MAIL_USER` is the address and `MAIL_PASS` is an app
+  // password (Google account → Security → 2-Step Verification → App
+  // passwords); the host and port below are Gmail's defaults.
+  //
+  // Any of host, user or pass empty turns sending off. Outside production
+  // the reset code is then printed to the server console instead, so the
+  // feature can still be demonstrated on a machine with no mail account.
+  mail: {
+    host: optional('MAIL_HOST', 'smtp.gmail.com'),
+    port: Number(optional('MAIL_PORT', '587')),
+    secure: optionalBool('MAIL_SECURE', false),
+    user: optional('MAIL_USER', ''),
+    pass: optional('MAIL_PASS', ''),
+    from: optional('MAIL_FROM', ''),
+  },
+
   // --- Optional HTTPS ------------------------------------------------------
   // The developer decides whether the Express server speaks HTTP or HTTPS.
   // When HTTPS_ENABLED is off (the default) nothing changes, so a normal
@@ -137,4 +159,15 @@ export function isGmailConfigured() {
   return Boolean(
     env.googleClientId && env.gmail.clientSecret && env.gmail.redirectUri && env.gmail.tokenKey,
   );
+}
+
+/**
+ * True when the server has an SMTP account to send the password reset
+ * code from. Without one the code goes to the console in development
+ * and the request is refused in production.
+ *
+ * @returns {boolean} Whether outgoing mail is usable.
+ */
+export function isMailConfigured() {
+  return Boolean(env.mail.host && env.mail.user && env.mail.pass);
 }

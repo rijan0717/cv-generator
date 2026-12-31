@@ -32,6 +32,38 @@ export async function googleLogin(credential) {
 }
 
 /**
+ * Step one of a password reset: asks the server to email a code. The reply
+ * is the same whether or not the address has an account.
+ * @param {string} email
+ * @returns {Promise<string>} The server's neutral message, to show as is.
+ */
+export async function requestPasswordReset(email) {
+  const { data } = await api.post('/api/auth/forgot-password', { email });
+  return data.message;
+}
+
+/**
+ * Step two: proves the code arrived. The reset token it returns is what
+ * the final step takes, so the code is only ever sent once.
+ * @param {{email: string, code: string}} payload
+ * @returns {Promise<string>} The short-lived reset token.
+ */
+export async function verifyResetCode(payload) {
+  const { data } = await api.post('/api/auth/verify-otp', payload);
+  return data.data.resetToken;
+}
+
+/**
+ * Step three: saves the new password against the reset token.
+ * @param {{resetToken: string, password: string}} payload
+ * @returns {Promise<string>} The server's confirmation message.
+ */
+export async function resetPassword(payload) {
+  const { data } = await api.post('/api/auth/reset-password', payload);
+  return data.message;
+}
+
+/**
  * Ends the session by asking the server to clear the cookie.
  * @returns {Promise<void>}
  */

@@ -116,6 +116,15 @@ export default function LoginPage() {
               required
             />
 
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-sm font-medium text-slate-600 dark:text-slate-100 underline"
+              >
+                Forgot your password?
+              </Link>
+            </div>
+
             <Button type="submit" className="w-full" isLoading={isSubmitting}>
               {isSubmitting ? 'Logging in' : 'Log in'}
             </Button>

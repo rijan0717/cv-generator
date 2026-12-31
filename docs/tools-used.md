@@ -33,6 +33,7 @@ dependencies are added in later phases.
 | bcryptjs            | Hashing passwords before storage                          |
 | jsonwebtoken        | Signing and verifying login and print tokens              |
 | google-auth-library | Verifying the ID token from "Continue with Google"        |
+| nodemailer          | Sending the password reset code by SMTP                   |
 | cookie-parser       | Reading the httpOnly authentication cookie                |
 | helmet              | Sets secure HTTP response headers                         |
 | cors                | Allows the client origin to call the API with credentials |

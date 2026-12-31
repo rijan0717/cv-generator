@@ -1138,3 +1138,95 @@ plain email with no CV, the application that a send records, the
 follow-up that does not duplicate it, the opt-out, the applicant setting
 their own status, and a send that still reports success when the
 tracking fails.
+
+---
+
+## Feature 15 — Password reset by emailed code
+
+A user who has forgotten their password proves they still own the email
+address on the account, and is then allowed to choose a new one. The proof
+is a six-digit code sent to that address.
+
+### Why a code, and why three steps
+
+A reset *link* carries a long random token in a URL; a *code* carries six
+digits a person can read off a phone and type in. The code is the weaker
+secret, so everything else is arranged to make up for it: it lives ten
+minutes, it is hashed before it is stored, it dies after five wrong
+guesses, the three routes share one tight rate limit, and a new request
+deletes any earlier code so there is only ever one right answer.
+
+The flow is three requests rather than two so the code and the new
+password are never in the same request. Step two (`verify-otp`) trades the
+code for a short-lived JWT; step three (`reset-password`) takes that JWT.
+A browser that has the code but is interrupted before choosing a password
+has not leaked anything a second request could not replace.
+
+### `server/src/models/PasswordReset.js`
+
+One document per live code: `user`, `codeHash` (bcrypt, `select: false`),
+`attempts`, `verifiedAt`, `usedAt`, `ip`, `expiresAt`. The TTL index on
+`expiresAt` is the whole clean-up: MongoDB deletes the document itself.
+
+### `server/src/services/passwordResetService.js`
+
+- `generateResetCode()` — `crypto.randomInt(0, 1_000_000)` padded to six
+  digits. `Math.random` is not a source of secrets.
+- `issueResetCode(user, ip)` — deletes earlier codes for the account,
+  stores the hash, sends the mail. Without an SMTP account it prints the
+  code to the console in development and refuses with 503 in production.
+- `verifyResetCode(user, code)` — writes the attempt *before* comparing, so
+  a cut-off request still counts; on the fifth miss the record is deleted.
+  Every refusal is the same 400, so a guesser cannot tell "wrong code"
+  from "no code".
+- `consumeReset(resetId, userId)` — one `findOneAndUpdate` that both finds
+  a verified, unused, unexpired record and sets `usedAt`, so two requests
+  racing on one token cannot both succeed.
+
+### `server/src/services/mailService.js`
+
+The application's own outgoing mail, through Nodemailer over SMTP. It is
+kept apart from "Connect Gmail" on purpose: that feature sends *as the
+signed-in user* with their permission; this one sends from an account the
+server owns to someone who is not signed in. `buildPasswordResetMail`
+holds the wording and escapes the name before it goes into HTML.
+
+Settings: `MAIL_HOST` (default `smtp.gmail.com`), `MAIL_PORT` (587),
+`MAIL_SECURE` (false — STARTTLS), `MAIL_USER`, `MAIL_PASS` (for Gmail, an
+app password), `MAIL_FROM` (optional display name and address).
+
+### `server/src/services/tokenService.js`
+
+`signPasswordResetToken` / `verifyPasswordResetToken`. The token carries a
+`purpose` claim; a login token presented to the reset route fails that
+check, and a reset token presented as a session fails the ordinary auth
+middleware the same way, because neither is shaped like the other.
+
+### Routes and the neutral reply
+
+`POST /api/auth/forgot-password`, `/verify-otp`, `/reset-password`, all
+behind `passwordResetLimiter` (5 per 15 minutes per IP). The first always
+answers "If that email address has an account, a reset code is on its
+way to it" — for an unknown address, a blocked account and a deleted one
+alike — so the form cannot be used to find out who has an account. A
+Google-only account is *not* excluded: this is how it gets a password.
+
+A successful reset clears any session cookie the browser holds and logs
+`PASSWORD_RESET`; the request logs `PASSWORD_RESET_REQUEST` against the
+account named.
+
+### Client
+
+`client/src/pages/auth/ForgotPasswordPage.jsx` at `/forgot-password`,
+linked from the login form. One page, three steps, because the steps
+share the email and the reset token and router state would lose both on
+a refresh. The "check your inbox" message stays in the page rather than
+in a toast, since the user needs to still see it after going to look.
+
+### Tests
+
+`server/tests/unit/passwordReset.test.js` (code shape, mail wording,
+escaping) and `server/tests/integration/passwordReset.test.js` (18 cases:
+the neutral reply, replacement of earlier codes, the attempt limit, expiry,
+single use, a login token refused, a Google-only account). `sendMail` is
+the only thing mocked.

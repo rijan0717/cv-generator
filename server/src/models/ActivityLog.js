@@ -38,6 +38,11 @@ export const ACTIVITY_ACTIONS = [
   // recipient and the CV are recorded; the letter itself never is.
   'GMAIL_DRAFT',
   'GMAIL_SEND',
+  // Someone asked for a password reset code, and someone used one. The
+  // request is logged against the account named, so a run of requests
+  // for one address is visible to the admin.
+  'PASSWORD_RESET_REQUEST',
+  'PASSWORD_RESET',
   'ADMIN_ACTION',
 ];
 

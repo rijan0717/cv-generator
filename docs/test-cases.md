@@ -208,6 +208,15 @@ block of `server/tests/unit/cvTailor.test.js` (7 cases).
 | ST-049  | Google sign-in | Unverified email, blocked user and admin are refused | Sign in with each                                                 | 401, 403, 403                               | As expected   | Pass   |
 | ST-050  | Google sign-in | Google-only account sets its first password          | `PUT /api/users/me/password` with only `newPassword`, then log in | 200, then password login works              | As expected   | Pass   |
 | ST-051  | Confirm modal  | Delete asks in a centred modal                       | Click a confirm, then Confirm / Cancel                            | Resolves true / false; modal closes         | As expected   | Pass   |
+| ST-052  | Password reset | Reset code is emailed, only its hash stored         | `POST /api/auth/forgot-password` for a registered address (mail mocked) | 200, six-digit code in the mail, `codeHash` ≠ code, attempts 0 | As expected   | Pass   |
+| ST-053  | Password reset | Unknown and blocked addresses get the same reply    | Request for `nobody@…` and for a blocked account                  | 200, same message as a real account, nothing sent | As expected   | Pass   |
+| ST-054  | Password reset | A new request replaces the earlier code             | Request twice, verify the first then the second                   | One record; first 400, second 200           | As expected   | Pass   |
+| ST-055  | Password reset | Right code returns a reset token                    | `POST /api/auth/verify-otp` with the emailed code                 | 200 with `resetToken`                       | As expected   | Pass   |
+| ST-056  | Password reset | Wrong code counts; five misses kill the code        | Verify a wrong code once, then five times, then the right one     | 400 with `attempts` 1; record gone; 400     | As expected   | Pass   |
+| ST-057  | Password reset | Expired code is refused                             | Set `expiresAt` to the past, then verify                          | 400                                         | As expected   | Pass   |
+| ST-058  | Password reset | New password works, old one does not                | `POST /api/auth/reset-password` with the token, then log in both ways | 200; old login 401, new login 200; `PASSWORD_RESET` logged | As expected   | Pass   |
+| ST-059  | Password reset | Token is single-use and must be a reset token       | Reset twice with one token; reset with a login cookie's JWT       | 200 then 400; 400                           | As expected   | Pass   |
+| ST-060  | Password reset | Google-only account gets its first password         | Create a user with `googleId` and no hash, run all three steps    | 200, `hasPassword: true`                    | As expected   | Pass   |
 
 ---
 

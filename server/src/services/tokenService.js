@@ -31,6 +31,46 @@ export function verifyAuthToken(token) {
 }
 
 /**
+ * The `purpose` claim on a password reset token. Checked on the way back
+ * in, so a login token can never be handed to the reset endpoint, nor the
+ * other way round: both are signed with the same secret, and without this
+ * claim one could stand in for the other.
+ */
+const RESET_PURPOSE = 'password-reset';
+
+/**
+ * Signs the short-lived token handed out once a reset code has been
+ * verified. It names the reset record rather than the user, so the
+ * reset endpoint can mark that one record as used and refuse the token
+ * a second time.
+ *
+ * @param {string} resetId - The `_id` of the verified PasswordReset document.
+ * @param {string} userId - The account the record belongs to.
+ * @returns {string} A signed JWT that expires in 10 minutes.
+ */
+export function signPasswordResetToken(resetId, userId) {
+  return jwt.sign(
+    { sub: userId.toString(), rid: resetId.toString(), purpose: RESET_PURPOSE },
+    env.jwtSecret,
+    { expiresIn: '10m' },
+  );
+}
+
+/**
+ * Verifies a password reset token.
+ * @param {string} token - The token the client got back from `verify-otp`.
+ * @returns {{sub: string, rid: string}} The user id and reset record id.
+ * @throws {Error} When the token is invalid, expired or not a reset token.
+ */
+export function verifyPasswordResetToken(token) {
+  const payload = jwt.verify(token, env.jwtSecret);
+  if (payload.purpose !== RESET_PURPOSE) {
+    throw new jwt.JsonWebTokenError('Not a password reset token');
+  }
+  return payload;
+}
+
+/**
  * Builds the options used when setting or clearing the auth cookie. They must
  * match exactly in both cases, otherwise the browser will not clear it.
  * @returns {import('express').CookieOptions}
